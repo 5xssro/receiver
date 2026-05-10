@@ -1,0 +1,15 @@
+# Arduino CLI / IDE
+build/
+.cache/
+*.elf
+*.bin
+*.hex
+*.map
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

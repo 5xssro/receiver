@@ -19,6 +19,8 @@ RxWifiCfg rx_cfg;
 #include <ESPAsyncWebServer.h>
 #include "receiver_www.h"
 
+volatile int rx_ota_github_pending = -1;
+
 static void rx_apply_wifi(const RxWifiCfg& c) {
   WiFi.persistent(false);
   WiFi.mode(WIFI_AP_STA);
@@ -67,9 +69,10 @@ void setup() {
 
   rx_prefs_load(rx_cfg);
   rx_apply_wifi(rx_cfg);
-  rx_espnow_after_wifi_started();
+  delay(400);
 
   if (!rx_espnow_begin()) Serial.println(F("RX varovanie: ESP-NOW nebezi"));
+  rx_espnow_after_wifi_started();
 
   rx_pwm_begin();
 
@@ -80,6 +83,7 @@ void setup() {
 }
 
 void loop() {
+  rx_ota_github_poll();
   rx_strip_poll();
   rx_pwm_poll_from_espnow();
 }

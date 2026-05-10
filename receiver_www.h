@@ -13,6 +13,7 @@
 #include "receiver_batt.h"
 #include "receiver_led_prefs.h"
 #include "receiver_strip.h"
+#include "receiver_ota_github.h"
 
 extern RxWifiCfg rx_cfg;
 
@@ -464,7 +465,20 @@ void rx_www_handleConfigOstatne(AsyncWebServerRequest* request) {
 void rx_www_handleConfigFirmware(AsyncWebServerRequest* request) {
   String html;
   rx_www_page_start(html, "Firmware", "fw");
-  html += F("<div class=\"card\"><h2>Aktualizácia firmvéru</h2>");
+  html += F("<div class=\"card\"><h2>Aktualizácia z GitHub</h2>");
+  html += F("<p class=\"breadcrumb\">Vyžaduje <strong>STA</strong> pripojenie na internet (domácu WiFi v sekcii Sieť). Uprav URL v súbore <span class=\"mono\">receiver_ota_urls.h</span> podľa svojich GitHub release tagov a názvu .bin.</p>");
+  if (WiFi.status() != WL_CONNECTED) {
+    html += F("<div class=\"card alert err\">STA nie je pripojené — GitHub OTA nie je dostupné. Najprv nastav domácu WiFi.</div>");
+  }
+  html += F("<div class=\"btnrow\" style=\"gap:.5rem;margin-top:.5rem\">");
+  html += F("<form method=\"POST\" action=\"/config/firmware/github\" style=\"display:inline\">");
+  html += F("<input type=\"hidden\" name=\"ch\" value=\"stable\"/><button type=\"submit\">Stiahnuť <strong>stabilnú</strong></button></form>");
+  html += F("<form method=\"POST\" action=\"/config/firmware/github\" style=\"display:inline\">");
+  html += F("<input type=\"hidden\" name=\"ch\" value=\"test\"/><button type=\"submit\">Stiahnuť <strong>testovaciu</strong></button></form>");
+  html += F("</div>");
+  html += F("<p class=\"breadcrumb\" style=\"margin-top:.7rem;margin-bottom:0\">Po stlačení stránku obnov; aktualizácia beží na zariadení a potom nasleduje reštart.</p></div>");
+
+  html += F("<div class=\"card\"><h2>Nahratie súboru (.bin)</h2>");
   html += F("<p class=\"breadcrumb\">Vyber súbor <span class=\"mono\">.bin</span> z <strong>Sketch → Export kompilovaného binárneho súboru</strong> (rovnaká doska a rozloženie partícií ako pri nahrávaní cez USB).</p>");
   html += F("<div class=\"card alert err\" style=\"margin-bottom:1rem\">Nesprávny súbor môže zariadenie znefunkčniť — typ ESP a veľkosť flash musia sedieť.</div>");
   html += F("<form method=\"POST\" action=\"/config/firmware/update\" enctype=\"multipart/form-data\">");
@@ -519,6 +533,39 @@ static void rx_www_handleFirmwareChunk(AsyncWebServerRequest* request, const Str
       Update.printError(Serial);
     }
   }
+}
+
+void rx_www_handleFirmwareGithubPost(AsyncWebServerRequest* request) {
+  if (WiFi.status() != WL_CONNECTED) {
+    request->send(503, "text/html; charset=utf-8",
+                  "<!DOCTYPE html><html><body><p>STA nie je pripojene. Najprv WiFi klient.</p></body></html>");
+    return;
+  }
+  if (!request->hasParam("ch", true) && !request->hasParam("ch", false)) {
+    request->send(400, "text/plain", "ch");
+    return;
+  }
+  const AsyncWebParameter* p = request->getParam("ch", true);
+  if (!p) p = request->getParam("ch", false);
+  if (!p) {
+    request->send(400, "text/plain", "ch");
+    return;
+  }
+  String v = p->value();
+  if (v == "stable")
+    rx_ota_github_pending = 0;
+  else if (v == "test")
+    rx_ota_github_pending = 1;
+  else {
+    request->send(400, "text/plain", "bad ch");
+    return;
+  }
+  String html;
+  rx_www_page_start(html, "Firmware", "fw");
+  html += F("<div class=\"card alert ok\"><p>Aktualizácia z GitHub sa spustila. O chvíľu obnov túto stránku alebo počkaj na reštart zariadenia (cca 1 min).</p>");
+  html += F("<p class=\"breadcrumb\" style=\"margin-bottom:0\">Ak sa zariadenie zacyklí, nahraj správny .bin cez USB — pozri sériový monitor.</p></div>");
+  rx_www_page_end(html);
+  request->send(200, "text/html; charset=utf-8", html);
 }
 
 void rx_www_handleWifiGet(AsyncWebServerRequest* request) {
@@ -763,6 +810,7 @@ inline void rx_www_begin() {
   rx_server.on("/config/ostatne", HTTP_GET, rx_www_handleConfigOstatne);
   rx_server.on("/config/firmware", HTTP_GET, rx_www_handleConfigFirmware);
   rx_server.on("/config/firmware/update", HTTP_POST, rx_www_handleFirmwareDone, rx_www_handleFirmwareChunk);
+  rx_server.on("/config/firmware/github", HTTP_POST, rx_www_handleFirmwareGithubPost);
   rx_server.on("/firmware", HTTP_GET, [](AsyncWebServerRequest* r) { rx_www_sendRedirect(r, "/config/firmware"); });
   rx_server.on("/firmware/update", HTTP_POST, rx_www_handleFirmwareDone, rx_www_handleFirmwareChunk);
   rx_server.on("/config", HTTP_GET, rx_www_handleConfigHub);

@@ -10,17 +10,21 @@ static int8_t rxwifi_last_esprssi = -127;
 static uint8_t rxwifi_last_esp_ta[6];
 
 static void rxwifi_promisc_cb(void* buf, wifi_promiscuous_pkt_type_t type) {
+  if (!buf) return;
   if (type != WIFI_PKT_MGMT) return;
   wifi_promiscuous_pkt_t* pkt = (wifi_promiscuous_pkt_t*)buf;
-  int sl = (int)pkt->rx_ctrl.sig_len;
-  if (sl < 28) return;
+  uint16_t sl = pkt->rx_ctrl.sig_len;
+  if (sl < 28 || sl > 2000) return;
   const uint8_t* pl = pkt->payload;
+  if (!pl) return;
   uint16_t fc = (uint16_t)pl[0] | ((uint16_t)pl[1] << 8);
   if ((fc & 0x0Cu) != 0) return;
   if (((fc >> 4) & 0xfu) != 0xdu) return;
+  if (sl < 14) return;
   const uint8_t* ta = pl + 10;
   int8_t rssi = (int8_t)pkt->rx_ctrl.rssi;
-  for (int i = 24; i + 4 <= sl; i++) {
+  const int hi = (int)sl - 4;
+  for (int i = 24; i <= hi; i++) {
     if (pl[i] == 'T' && pl[i + 1] == 'X' && pl[i + 2] == 'E' && pl[i + 3] == 'N') {
       memcpy(rxwifi_last_esp_ta, ta, 6);
       rxwifi_last_esprssi = rssi;

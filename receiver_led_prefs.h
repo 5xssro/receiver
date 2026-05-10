@@ -11,7 +11,7 @@
 
 /**
  * GPIO pre dátový signál LED pásu (WS2812 atď.) — napevno v kóde.
- * Uprav podľa zapojenia / dosky (LOLIN C3 Mini: často voľné IO, napr. 7 alebo 8).
+ * LOLIN C3: GPIO8/9 sú strapping — radšej 7 alebo iný voľný pin.
  * Môžeš prepísať pred #include "receiver_led_prefs.h" v receiver.ino.
  */
 #ifndef RX_LED_DATA_GPIO
